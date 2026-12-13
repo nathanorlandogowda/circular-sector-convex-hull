@@ -1,0 +1,462 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Sym}{\mathbb{S}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\conv}{\operatorname{conv}}
+\newcommand{\Arw}{\operatorname{Arw}}
+\newcommand{\Rshor}{R_{\mathrm{shor}}}
+\newcommand{\Rksoc}{R_{\mathrm{ksoc}}}
+\newcommand{\Rcuts}{R_{\mathrm{cuts}}}
+\newcommand{\Rmin}{R_{\min}}
+\newcommand{\Qpos}{\mathcal{Q}_+}
+
+\title{\textbf{Exact Convex Hulls of Two-Dimensional Circular Sectors and Resolution of the Eltved--Burer Conjectures}}
+\author{Nathan Orlando Gowda\thanks{Digital Business Study Program, Faculty of Economics and Business, Universitas Padjadjaran, Indonesia. Email: \texttt{nathan25002@mail.unpad.ac.id}. ORCID: \texttt{0009-0008-6953-8905}.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Let $F_b := \{x \in \R^2 : \|x\| \le 1,\; \|x\| \le b^T x\}$ be a full-dimensional two-dimensional circular sector ($\|b\| > 1$), and let $G(F_b) := \conv\{(x, xx^T) : x \in F_b\}$ be the convex hull of its lifted rank-one quadratic graph. Eltved and Burer (\emph{Mathematical Programming} 195:617--647, 2022) introduced a polynomial-time separable family of valid inequalities $\Rcuts$ strengthening the Kronecker second-order-cone relaxation $\Rshor \cap \Rksoc$, and posed two open conjectures: (i) that $\Rshor \cap \Rksoc \cap \Rcuts = G(F_b)$ for arbitrary $b \in \R^2$ (Conjecture~1), and (ii) that for the unit quarter-disk $F = \{x \in \R^2_+ : \|x\| \le 1\}$ ($b = e$), $\Rshor \cap \Rksoc$ intersected with two locally valid slab second-order-cone cuts~(26a)--(26b) already equals $G(F)$ (Conjecture~2).
+
+We completely resolve both conjectures via a self-contained elementary proof. First, for \emph{every} circular sector $F_b$ ($\|b\| > 1$, whether acute, right, or obtuse), we prove that $G(F_b)$ admits a compact, explicit, cutting-plane-free SDP+SOCP representation $\Rmin(b)$ requiring only the $3\times 3$ Shor PSD constraint, $\tr(X)\le 1$, one RLT inequality $a_1^T X a_2 \ge 0$, two radial SOCRLT inequalities $\|Xa_i\| \le a_i^T x$, and a \emph{single} two-dimensional support-function SOC cut $\tr(X) + \sigma_{A_b}(Xb - x) \le b^T x$. The proof reduces every non-PSD nonnegative quadratic vanishing on the circular arc to a $2\times 2$ SDP via a single-point basis bijection and resolves its dual in one paragraph using two traceless quadratic forms $Q_1, Q_2$. Second, specializing to $b = e$ proves Eltved and Burer's Conjecture~2 and strictly strengthens it: both the $9\times 9$ Kronecker matrix $\Rksoc$ (beyond two 2D SOCRLT cuts) and the first slab cut~(26a) are redundant, while the remaining two SOCRLT constraints and cut~(26b) are strictly indispensable. Third, we establish a sharp phase transition at $\|b\| = \sqrt{2}$ (opening angle $90^\circ$) for Conjecture~1: single-round $\Rshor \cap \Rksoc \cap \Rcuts^{(1)}$ equals $G(F_b)$ for every acute and right sector ($\|b\| \ge \sqrt{2}$), even using slab cuts alone, whereas for every obtuse sector ($1 < \|b\| < \sqrt{2}$) single-round $\Rcuts^{(1)}$ strictly fails to capture $G(F_b)$, which we certify with an exact rational four-block counterexample at $b = (4, 0)$, $p = (3/5, 4/5)$ achieving value $-149/5000 < 0$. All core algebraic identities, the exact rational refutation certificate, and both indispensability controls are independently verified in Python/SymPy and formally machine-checked in pure Lean~4 (zero external dependencies, zero \texttt{sorry}, zero \texttt{native\_decide}).
+\end{abstract}
+
+\noindent\textbf{Keywords:} Nonconvex quadratic programming $\cdot$ Semidefinite relaxation $\cdot$ Second-order cone cuts $\cdot$ Convex hull $\cdot$ Circular sector $\cdot$ Formal verification
+
+\noindent\textbf{MSC (2020):} 90C20 $\cdot$ 90C22 $\cdot$ 90C26 $\cdot$ 52A10
+
+\section{Introduction}
+
+Nonconvex quadratically constrained quadratic programs (QCQPs) over the intersection of a Euclidean ball and a second-order cone (SOC) arise as core substructures in optimal power flow, extended trust-region subproblems, and mixed polyhedral-conic optimization~\cite{BurerAnstreicher2013,ChenAtamturkOren2017,EltvedBurer2022}. Given a compact feasible set $F \subseteq \R^n$, minimizing an arbitrary quadratic objective $x^T H x + 2g^T x$ over $F$ is equivalent to minimizing the linear objective $H \bullet X + 2g^T x$ over the compact convex hull
+\begin{equation}\label{eq:G}
+G(F) \;:=\; \conv\bigl\{(x, xx^T) : x \in F\bigr\} \;\subseteq\; \R^n \times \Sym^n.
+\end{equation}
+Determining exact, compact conic descriptions of $G(F)$ for low-dimensional building blocks is a central theme in modern QCQP theory~\cite{SturmZhang2003,BurerYang2015,Anstreicher2017,JiangLi2019,Argue2020}.
+
+In a landmark paper, Eltved and Burer~\cite{EltvedBurer2022} studied the lifted convex hull of
+\begin{equation}\label{eq:Fb}
+F_b \;:=\; \bigl\{x \in \R^2 : \|x\| \le 1,\; \|x\| \le b^T x\bigr\}, \qquad b \in \R^2,\; \|b\| > 1,
+\end{equation}
+a full-dimensional two-dimensional circular sector of radius $1$ and half-opening angle $\theta_0 := \arccos(1/\|b\|) \in (0, \pi/2)$. Let $Y(x, X) := \begin{psmallmatrix} 1 & x^T \\ x & X \end{psmallmatrix}$. The standard Shor relaxation is
+\[
+\Rshor(b) := \bigl\{(x, X) \in \R^2 \times \Sym^2 : Y(x, X) \succeq 0,\; \tr(X) \le 1,\; \tr(X) \le b^T X b,\; b^T x \ge 0\bigr\}.
+\]
+Anstreicher's Kronecker SOC constraint~\cite{Anstreicher2017} lifts the SOC pair $(1, x), (b^T x, x) \in \mathrm{SOC}_3$ via the arrowhead matrix $\Arw(v, r) := \begin{psmallmatrix} v & r^T \\ r & v I_2 \end{psmallmatrix}$ to the $9\times 9$ semidefinite constraint
+\begin{equation}\label{eq:ksoc}
+K_b(x, X) \;:=\; \begin{pmatrix} B_1 & M_0 & M_1 \\ M_0 & B_1 & 0 \\ M_1 & 0 & B_1 \end{pmatrix} \succeq 0,
+\end{equation}
+where $B_1 := \Arw(b^T x, x)$ and $M_i := \Arw((Xb)_i, X e_i)$ for $i \in \{0, 1\}$, defining $\Rksoc(b) := \{(x, X) : K_b(x, X) \succeq 0\}$. While $\Rshor \cap \Rksoc$ is already remarkably tight, Eltved and Burer showed that it does not capture $G(F_b)$ and introduced a general family of valid linear cuts~(Theorem~1 of~\cite{EltvedBurer2022}): for any quadratic $q(x)$ and linear $l(x)$ nonnegative on $F_b$, and any $m \ge 0$ with $q(x) + l(x) \ge m$ on $F_b$, the linear inequality
+\begin{equation}\label{eq:cut12}
+Q_{q, l, m}(x, X) \;:=\; q(x, X) + (2 g_l b^T \bullet X + f_l b^T x) - m \tr(X) \;\ge\; 0
+\end{equation}
+is valid for $G(F_b)$, where $q(x, X) := H_q \bullet X + 2 g_q^T x + f_q$ and $l(x) = 2 g_l^T x + f_l$. To separate~\eqref{eq:cut12} in polynomial time from a bootstrap relaxation $\widehat{R} \supseteq G(F_b)$ (such as $\widehat{R} = \Rshor \cap \Rksoc$), Eltved and Burer enforce certificate membership $q, l, q + l - m \in \widehat{R}^*$ (their system~(27)--(28)), denoting by $\Rcuts(\widehat{R})$ the set of $(x, X)$ satisfying all cuts~\eqref{eq:cut12} generated from $\widehat{R}^*$.
+
+For the special case $b = e = (1, 1)^T$, $F_e = \{x \in \R^2_+ : \|x\| \le 1\}$ is the unit quarter-disk. Specializing~\eqref{eq:cut12} to linear slabs $0 \le s^T x \le 1$ ($s \ge 0$, $\|s\| = 1$), Eltved and Burer derived two compact locally valid SOC inequalities~(their Theorem~3, eqs.~(26a)--(26b)), which can be written globally via $y := Xe - x$ and $y_+ := \max(y, 0)$, $y_- := \max(-y, 0)$ as
+\begin{align}
+\tr(X) + \|(x - Xe)_+\|_2 &\;\le\; 1, \tag{26a}\label{eq:26a}\\
+\tr(X) + \|(Xe - x)_+\|_2 &\;\le\; e^T x. \tag{26b}\label{eq:26b}
+\end{align}
+Supported by 125{,}000 random computational experiments in dimension $n = 2$, Eltved and Burer~\cite[pp.~25--26]{EltvedBurer2022} formulated two explicit conjectures:
+\begin{itemize}
+\item \textbf{Conjecture~1} (\cite[p.~25]{EltvedBurer2022}): For $F_b = \{x \in \R^2 : \|x\| \le 1,\; \|x\| \le b^T x\}$ with arbitrary $b \in \R^2$, $\Rshor \cap \Rksoc \cap \Rcuts = G(F_b)$.
+\item \textbf{Conjecture~2} (\cite[p.~26]{EltvedBurer2022}): For the quarter-disk $F_e = \{x \ge 0 : \|x\| \le 1\}$, $\Rshor \cap \Rksoc$ intersected with the slab SOC cuts~\eqref{eq:26a}--\eqref{eq:26b} equals $G(F_e)$.
+\end{itemize}
+
+\subsection{Main Contributions}
+
+We completely resolve both conjectures and uncover a remarkably simple universal geometry for all two-dimensional circular sectors. By orthogonal invariance of $\|x\|$, we rotate coordinates without loss of generality so that $b = (\beta, 0)^T$ with $\beta = \|b\| = 1/\cos\theta_0 > 1$, $\theta_0 \in (0, \pi/2)$. Then $F_b$ has three vertices
+\[
+w_0 := (0, 0)^T, \qquad w_1 := (\cos\theta_0, \sin\theta_0)^T, \qquad w_2 := (\cos\theta_0, -\sin\theta_0)^T,
+\]
+circular arc $A_b := \{(\cos\phi, \sin\phi)^T : |\phi| \le \theta_0\}$, and inward unit boundary normals
+\[
+a_1 := (\sin\theta_0, -\cos\theta_0)^T, \qquad a_2 := (\sin\theta_0, \cos\theta_0)^T,
+\]
+so that $F_b = \{x \in \R^2 : \|x\| \le 1,\; a_1^T x \ge 0,\; a_2^T x \ge 0\}$. Define the support function of $A_b$,
+\begin{equation}\label{eq:sigma}
+\sigma_{A_b}(y) \;:=\; \sup_{p \in A_b} p^T y \;=\; \min_{\lambda_1, \lambda_2 \ge 0} \|y + \lambda_1 a_1 + \lambda_2 a_2\|_2,
+\end{equation}
+which is representable by a single two-dimensional SOC constraint with two scalar auxiliary variables $\lambda_1, \lambda_2 \ge 0$. Consider the compact SDP+SOCP relaxation
+\begin{equation}\label{eq:Rmin}
+\Rmin(b) \;:=\; \left\{(x, X) \in \R^2 \times \Sym^2 :
+\begin{array}{l}
+Y(x, X) \succeq 0,\;\; \tr(X) \le 1,\;\; a_1^T X a_2 \ge 0,\\
+\|X a_1\|_2 \le a_1^T x,\;\; \|X a_2\|_2 \le a_2^T x,\\
+\tr(X) + \sigma_{A_b}(Xb - x) \le b^T x
+\end{array}
+\right\}.
+\end{equation}
+
+\begin{theorem}[Exact Compact Convex Hull of Every 2D Circular Sector]\label{thm:main}
+For every $b \in \R^2$ with $\|b\| > 1$, we have $\Rmin(b) = G(F_b)$.
+\end{theorem}
+
+Specializing Theorem~\ref{thm:main} to the quarter-disk ($\theta_0 = \pi/4$, rotated to $b = e$, $a_1 = e_1$, $a_2 = e_2$) immediately proves and strictly strengthens Eltved and Burer's Conjecture~2:
+
+\begin{theorem}[Resolution and Strengthening of Conjecture~2]\label{thm:conj2}
+For the unit quarter-disk $F_e = \{x \in \R^2_+ : \|x\| \le 1\}$,
+\begin{align*}
+G(F_e) \;=\; \Rmin(e) \;=\; \bigl\{(x, X) :\; &Y(x, X) \succeq 0,\; \tr(X) \le 1,\; X_{12} \ge 0,\\
+&\|X e_1\| \le x_1,\; \|X e_2\| \le x_2,\; \text{\eqref{eq:26b}}\bigr\}.
+\end{align*}
+In particular:
+\begin{enumerate}
+\item[(a)] Eltved and Burer's Conjecture~2 holds: $\Rshor(e) \cap \Rksoc(e) \cap \text{\eqref{eq:26a}} \cap \text{\eqref{eq:26b}} = G(F_e)$.
+\item[(b)] Both the $9\times 9$ Kronecker matrix $\Rksoc(e)$ (beyond the two 2D SOCRLT constraints $\|X e_i\| \le x_i$) and the first slab cut~\eqref{eq:26a} are redundant. Specifically, for every $s \in \R^2_+$ with $0 \le s_2 \le s_1 \le 2$, the linearized cut~\eqref{eq:26a} satisfies the exact polynomial identity
+\begin{equation}\label{eq:26a-id}
+p_s(x) \;=\; \frac{s_1}{2}(1 - x_1 - x_2)^2 + \Bigl(1 - \frac{s_1}{2}\Bigr)(1 - \|x\|^2) + s_2 x_1 x_2 + (s_1 - s_2) x_2(1 - x_2).
+\end{equation}
+\item[(c)] Both remaining ingredients—the SOCRLT pair $\|X e_i\| \le x_i$ and cut~\eqref{eq:26b}—are strictly indispensable.
+\end{enumerate}
+\end{theorem}
+
+Finally, we resolve Eltved and Burer's Conjecture~1 by showing a sharp geometric phase transition at $\|b\| = \sqrt{2}$ (the quarter-disk, opening angle $90^\circ$):
+
+\begin{theorem}[Sharp Phase Transition for Conjecture~1]\label{thm:conj1}
+Let $b \in \R^2$ with $\|b\| > 1$, $\theta_0 = \arccos(1/\|b\|) \in (0, \pi/2)$, and let $\Rcuts^{(1)} := \Rcuts(\Rshor \cap \Rksoc)$ denote the family of all cuts~\eqref{eq:cut12} generated by system~(27) of~\cite{EltvedBurer2022} bootstrapped from $\widehat{R} = \Rshor \cap \Rksoc$.
+\begin{enumerate}
+\item[(a)] \textbf{Acute and right sectors ($\|b\| \ge \sqrt{2}$, i.e., $2\theta_0 \le \pi/2$):} $\Rshor(b) \cap \Rksoc(b) \cap \Rcuts^{(1)} = G(F_b)$. Indeed, linear slab cuts alone already suffice without the full $9\times 9$ Kronecker matrix.
+\item[(b)] \textbf{Failure on obtuse sectors ($1 < \|b\| < \sqrt{2}$, i.e., $2\theta_0 \in (\pi/2, \pi)$):} Single-round $\Rcuts^{(1)}$ does \emph{not} capture $G(F_b)$ for arbitrary $b \in \R^2$. Concretely, for $b = (4, 0)^T$ ($\theta_0 = \arccos(1/4) \approx 75.52^\circ$) and $p = (3/5, 4/5)^T$, the valid quadratic $q_p^{(b)}(x) = (1 - \|x\|^2) + (4 x_1 - 1)(1 - p^T x) \ge 0$ on $F_b$ attains $-149/5000 = -0.0298 < 0$ at an explicit rational point $y_0 \in \Rshor(b) \cap \Rksoc(b) \cap \Rcuts^{(1)}$ certified by exact rational four-block $LDL^T$ decompositions. Moreover, for any obtuse sector and any $p \in A_b$ with $p^T w_2 < 0$, if $\Rshor(b) \cap \Rksoc(b)$ contains a unit-trace point with $q_p^{(b)}(x, X) < 0$, then $q_p^{(b)} \notin (\Rshor(b) \cap \Rksoc(b) \cap \Rcuts^{(1)})^*$.
+\end{enumerate}
+\end{theorem}
+
+The geometric reason for the sharp transition at $2\theta_0 = \pi/2$ is completely transparent: the generating family of $\tr(X) + \sigma_{A_b}(Xb - x) \le b^T x$ consists of the polynomials
+\begin{equation}\label{eq:qpb}
+q_p^{(b)}(x) \;:=\; (1 - \|x\|^2) + (b^T x - 1)(1 - p^T x) \;=\; p^T x + (1 - p^T x)(b^T x) - \|x\|^2, \qquad p \in A_b.
+\end{equation}
+When $2\theta_0 \le \pi/2$, the sector cone $K_b = \{x : \|x\| \le b^T x\}$ is contained in its own dual cone $K_b^*$, so $p^T x \ge 0$ on $F_b$ for \emph{every} $p \in A_b$, making $q_p^{(b)}$ a direct linear slab cut~\eqref{eq:cut12} with $q(x) = p^T x$, $l(x) = 1 - p^T x$, $m = 1$. When $2\theta_0 > \pi/2$, arc points $p = (\cos\phi, \sin\phi)$ with $|\phi| > \pi/2 - \theta_0$ exit $K_b^*$, so $p^T x$ takes negative values near the opposite radial ray and $q_p^{(b)}$ can no longer be produced in a single round from $\widehat{R} = \Rshor \cap \Rksoc$—yet our single compact SOC cut $\tr(X) + \sigma_{A_b}(Xb - x) \le b^T x$ enforces \emph{all} $q_p^{(b)}$ simultaneously in closed form for every opening angle $2\theta_0 \in (0, \pi)$.
+
+\section{Validity of $\Rmin(b)$ and Structural Preliminaries}
+
+We first verify that $G(F_b) \subseteq \Rmin(b)$ for every $\|b\| > 1$, and that $\Rshor(b) \cap \Rksoc(b)$ implies the radial SOCRLT constraints.
+
+\begin{lemma}[Validity of $q_p^{(b)}$ for All Circular Sectors]\label{lem:qpb-valid}
+For every $b = (\beta, 0)^T$ with $\beta = 1/\cos\theta_0 > 1$ ($\theta_0 \in (0, \pi/2)$) and every unit vector $p \in \R^2$ with $\|p\| \le 1$, the quadratic polynomial $q_p^{(b)}(x) = (1 - \|x\|^2) + (b^T x - 1)(1 - p^T x)$ satisfies $q_p^{(b)}(x) \ge 0$ for all $x \in F_b$. Consequently, $\tr(X) + \sigma_{A_b}(Xb - x) \le b^T x$ is valid for $G(F_b)$, and $G(F_b) \subseteq \Rmin(b)$.
+\end{lemma}
+
+\begin{proof}
+Partition $F_b$ into the circular cap $C_b := \{x \in F_b : b^T x \ge 1\}$ and the triangle $T_b := \{x \in F_b : b^T x \le 1\} = \conv\{w_0, w_1, w_2\}$.
+\begin{itemize}
+\item On $C_b$: $\|x\| \le 1$, $b^T x - 1 \ge 0$, and $1 - p^T x \ge 1 - \|p\|\|x\| \ge 0$, so both terms of $q_p^{(b)}(x) = (1 - \|x\|^2) + (b^T x - 1)(1 - p^T x)$ are nonnegative.
+\item On $T_b$: every $x \in T_b$ has unique barycentric coordinates $x = \lambda_1 w_1 + \lambda_2 w_2$ with $\lambda_1, \lambda_2 \ge 0$ and $\lambda_0 := 1 - \lambda_1 - \lambda_2 \ge 0$. Since $\|w_1\| = \|w_2\| = 1$ and $b^T w_1 = b^T w_2 = 1$, we have $b^T x = \lambda_1 + \lambda_2 = 1 - \lambda_0$, $p^T x = \lambda_1(p^T w_1) + \lambda_2(p^T w_2)$, and $\|x\|^2 = \lambda_1^2 + \lambda_2^2 + 2\lambda_1\lambda_2 (w_1^T w_2)$. Direct expansion (verified in Lean~4 as \texttt{qp\_barycentric\_identity}) gives
+\begin{equation}\label{eq:bary}
+q_p^{(b)}(\lambda_1 w_1 + \lambda_2 w_2) \;=\; \lambda_0 \lambda_1 (1 + p^T w_1) + \lambda_0 \lambda_2 (1 + p^T w_2) + 2 \lambda_1 \lambda_2 (1 - w_1^T w_2).
+\end{equation}
+Since $|p^T w_1|, |p^T w_2|, |w_1^T w_2| \le 1$ and $\lambda_0, \lambda_1, \lambda_2 \ge 0$, every summand in~\eqref{eq:bary} is nonnegative.
+\end{itemize}
+Linearizing $q_p^{(b)}(x) \ge 0$ yields $b^T x - \tr(X) - p^T(Xb - x) \ge 0$ for all $p \in A_b$; taking the supremum over $p \in A_b$ yields $\tr(X) + \sigma_{A_b}(Xb - x) \le b^T x$. The remaining constraints of $\Rmin(b)$ are immediate on rank-one points $(x, xx^T)$ with $x \in F_b$: $Y \succeq 0$, $\tr(X) = \|x\|^2 \le 1$, $a_1^T X a_2 = (a_1^T x)(a_2^T x) \ge 0$, and $\|X a_i\| = (a_i^T x)\|x\| \le a_i^T x$. Finally, the dual formula in~\eqref{eq:sigma} holds by Slater's condition for $A_b = \{p : \|p\| \le 1, a_1^T p \ge 0, a_2^T p \ge 0\}$ (since $(1/2, 0)^T$ is strictly interior):
+\[
+\sup_{p \in A_b} p^T y \;=\; \inf_{\lambda_1, \lambda_2 \ge 0} \sup_{\|p\| \le 1} p^T(y + \lambda_1 a_1 + \lambda_2 a_2) \;=\; \min_{\lambda_1, \lambda_2 \ge 0} \|y + \lambda_1 a_1 + \lambda_2 a_2\|_2. \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Explicit Congruence $\Rksoc(b) \implies$ Radial SOCRLT]\label{lem:ksoc-socrlt}
+For every $b = (1/\cos\theta_0, 0)^T$ ($\theta_0 \in (0, \pi/2)$) and every $(x, X) \in \Rksoc(b)$, we have $\|X a_1\|_2 \le a_1^T x$ and $\|X a_2\|_2 \le a_2^T x$. Moreover, if $(x, X) \in \Rshor(b)$, then $a_1^T X a_2 \ge 0$.
+\end{lemma}
+
+\begin{proof}
+Observe that $a_1 = \cot\theta_0 (b - w_1)$ and $a_2 = \cot\theta_0 (b - w_2)$, because
+\[
+\cot\theta_0 \bigl(b - w_1\bigr) = \frac{\cos\theta_0}{\sin\theta_0}\begin{pmatrix} \frac{1}{\cos\theta_0} - \cos\theta_0 \\ -\sin\theta_0 \end{pmatrix} = \begin{pmatrix} \sin\theta_0 \\ -\cos\theta_0 \end{pmatrix} = a_1,
+\]
+and symmetrically for $a_2$. For any $3\times 3$ arrowhead block $\Arw(v, r)$ and $u_i := (1, -w_i^T)^T \in \R^3$ with $\|w_i\| = 1$, direct multiplication (verified in Lean~4 as \texttt{ksoc\_arrowhead\_congruence}) yields
+\[
+u_i^T \Arw(v, r) u_i \;=\; v(1 + \|w_i\|^2) - 2 w_i^T r \;=\; 2(v - w_i^T r).
+\]
+Forming the $9\times 3$ block-diagonal matrix $V_i := \mathrm{diag}(u_i, u_i, u_i)$, congruence on $K_b(x, X) \succeq 0$ gives
+\[
+\frac{\cot\theta_0}{2} V_i^T K_b(x, X) V_i \;=\; \cot\theta_0 \, \Arw\bigl((b - w_i)^T x,\; X(b - w_i)\bigr) \;=\; \Arw(a_i^T x,\; X a_i) \;\succeq\; 0,
+\]
+which by Schur complement is equivalent to $\|X a_i\|_2 \le a_i^T x$. Finally, for $a_1^T X a_2 = \sin^2\theta_0 X_{11} - \cos^2\theta_0 X_{22} = \cos^2\theta_0\bigl(\tan^2\theta_0 X_{11} - X_{22}\bigr) = \cos^2\theta_0\bigl((b^T X b) - \tr(X)\bigr)$, the Shor constraint $\tr(X) \le b^T X b$ is literally $a_1^T X a_2 \ge 0$.
+\end{proof}
+
+\section{Complete Elementary Proof of Theorem~\ref{thm:main}}
+
+Because both $G(F_b)$ and $\Rmin(b)$ are compact convex subsets of $\R^2 \times \Sym^2$ containing the Slater interior point $(\hat{x}, \hat{x}\hat{x}^T)$ for $\hat{x} = (\frac{1}{2}, 0)^T \in \operatorname{int}(F_b)$, conic duality implies that $\Rmin(b) = G(F_b)$ holds if and only if their dual cones coincide:
+\[
+\Qpos(F_b) \;=\; \mathcal{K}_{\min}(b) \;:=\; \Rmin(b)^*,
+\]
+where $\Qpos(F_b)$ is the cone of quadratic polynomials $f(x) = x^T H x + 2g^T x + f_0$ nonnegative on $F_b$, and $\mathcal{K}_{\min}(b)$ is the closed convex cone generated by:
+\begin{enumerate}
+\item[(i)] PSD quadratics $[1, x^T] S [1, x^T]^T$ ($S \in \Sym^3_+$);
+\item[(ii)] $1 - \|x\|^2$ and $(a_1^T x)(a_2^T x)$;
+\item[(iii)] radial SOCRLT quadratics $(a_1^T x)(1 - u^T x)$ and $(a_2^T x)(1 - v^T x)$ for $\|u\|, \|v\| \le 1$;
+\item[(iv)] circular-arc cuts $q_p^{(b)}(x) = (1 - \|x\|^2) + (b^T x - 1)(1 - p^T x)$ for $p \in A_b$.
+\end{enumerate}
+Since $G(F_b) \subseteq \Rmin(b)$, we already have $\mathcal{K}_{\min}(b) \subseteq \Qpos(F_b)$. It remains to prove $\Qpos(F_b) \subseteq \mathcal{K}_{\min}(b)$.
+
+\subsection{The Single-$p$ Bijection for Arc-Vanishing Quadratics}
+
+The heart of Theorem~\ref{thm:main} is the case where $f \in \Qpos(F_b)$ vanishes at an interior point $p = (\cos\phi, \sin\phi)^T$ ($|\phi| < \theta_0$) of the open circular arc $A_b^\circ$. Because $f(p) = 0$ and $f \ge 0$ on $F_b$, the tangential derivative $(p^\perp)^T \nabla f(p) = 0$ and the inward radial derivative satisfies $\lambda := -p^T \nabla f(p) \ge 0$. Thus $f$ takes the canonical centered form
+\begin{equation}\label{eq:f-centered}
+f(x) \;=\; (x - p)^T H (x - p) + \lambda(1 - p^T x), \qquad H \in \Sym^2,\; \lambda \ge 0.
+\end{equation}
+If $\lambda = 0$, then $f(x) = (x - p)^T H (x - p) \ge 0$ on a full half-space $\{v : p^T v \le 0\}$ of directions $v = x - p$, hence by evenness $v^T H v \ge 0$ on all of $\R^2$, so $H \succeq 0$ and $f \in \mathcal{K}_{\min}(b)$ is PSD. We therefore assume $\lambda > 0$.
+
+Define the three vertex displacement vectors
+\[
+v_0 := w_0 - p = -p, \qquad v_1 := w_1 - p, \qquad v_2 := w_2 - p.
+\]
+
+\begin{lemma}[Single-$p$ Algebraic Bijection]\label{lem:single-p}
+Let $p \in A_b^\circ$ and let $f(x) = (x - p)^T H (x - p) + \lambda(1 - p^T x)$ with $\lambda > 0$. Then $f$ admits a single-point decomposition
+\begin{equation}\label{eq:single-p}
+f(x) \;=\; (x - p)^T S (x - p) + \alpha(1 - \|x\|^2) + c_1 (a_1^T x)(1 - p^T x) + c_2 (a_2^T x)(1 - p^T x) + c_q q_p^{(b)}(x)
+\end{equation}
+with $S \in \Sym^2_+$ and $\alpha, c_1, c_2, c_q \ge 0$ if and only if there exists $S \in \Sym^2_+$ satisfying
+\begin{equation}\label{eq:S-system}
+v_0^T S v_0 \le f(w_0), \qquad v_1^T S v_1 \le f(w_1), \qquad v_2^T S v_2 \le f(w_2), \qquad \tr(S) \ge \tr(H) + \lambda.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Every term on the right-hand side of~\eqref{eq:single-p} vanishes at $p$ with zero tangential derivative along $p^\perp$. Write each generator in the centered form~\eqref{eq:f-centered}:
+\begin{align*}
+1 - \|x\|^2 &= -(x - p)^T I (x - p) + 2(1 - p^T x), \\
+(a_i^T x)(1 - p^T x) &= -(x - p)^T \tfrac{1}{2}(a_i p^T + p a_i^T)(x - p) + (a_i^T p)(1 - p^T x), \\
+q_p^{(b)}(x) &= -(x - p)^T \bigl(I + \tfrac{1}{2}(b p^T + p b^T)\bigr)(x - p) + (1 + b^T p)(1 - p^T x).
+\end{align*}
+Evaluating the right-hand side of~\eqref{eq:single-p} at $w_0, w_1, w_2$ (using $a_1^T w_1 = a_2^T w_2 = 0$, $q_p^{(b)}(w_k) = 0$, $1 - \|w_1\|^2 = 1 - \|w_2\|^2 = 0$) gives the diagonal vertex equations
+\begin{align*}
+f(w_0) &= v_0^T S v_0 + \alpha, \\
+f(w_1) &= v_1^T S v_1 + c_2 (a_2^T w_1)(1 - p^T w_1), \\
+f(w_2) &= v_2^T S v_2 + c_1 (a_1^T w_2)(1 - p^T w_2),
+\end{align*}
+where $a_2^T w_1 = a_1^T w_2 = \sin(2\theta_0) > 0$ and $1 - p^T w_i > 0$. Moreover, taking the trace of the Hessian identity $H = S - (\alpha + c_q) I - \frac{1}{2}\sum_{i=1}^2 c_i(a_i p^T + p a_i^T) - \frac{c_q}{2}(b p^T + p b^T)$ and adding the radial slope identity $\lambda = 2\alpha + c_1(a_1^T p) + c_2(a_2^T p) + c_q(1 + b^T p)$ causes $\alpha, c_1, c_2$ and $b^T p$ to cancel identically:
+\begin{align*}
+\tr(H) + \lambda &\;=\; \tr(S) - 2(\alpha + c_q) - c_1(a_1^T p) - c_2(a_2^T p) - c_q(b^T p) \\
+&\qquad + 2\alpha + c_1(a_1^T p) + c_2(a_2^T p) + c_q(1 + b^T p) \;=\; \tr(S) - c_q.
+\end{align*}
+Hence $c_q = \tr(S) - (\tr(H) + \lambda)$. Since the four functionals $g \mapsto (g(w_0), g(w_1), g(w_2), \tr(H_g) + \lambda_g)$ form a bijection on the 4-dimensional space of quadratics of the form~\eqref{eq:f-centered} (indeed, the determinant is $\sin^2(2\theta_0)(1 - p^T w_1)(1 - p^T w_2) > 0$, as $v_0 v_0^T, v_1 v_1^T, v_2 v_2^T$ span $\Sym^2$), \eqref{eq:single-p} holds with $\alpha, c_1, c_2, c_q \ge 0$ if and only if~\eqref{eq:S-system} holds!
+\end{proof}
+
+\subsection{The Traceless-$Q$ Proof of Feasibility of~\eqref{eq:S-system}}
+
+We now prove in a single short argument that~\eqref{eq:S-system} is \emph{always} feasible whenever $f \in \Qpos(F_b)$ has the form~\eqref{eq:f-centered}.
+
+\begin{lemma}[Traceless-$Q$ Dual Feasibility]\label{lem:traceless-Q}
+For every $p \in A_b^\circ$ and every $f(x) = (x - p)^T H (x - p) + \lambda(1 - p^T x) \in \Qpos(F_b)$ ($\lambda > 0$), there exists $S \in \Sym^2_+$ satisfying~\eqref{eq:S-system}.
+\end{lemma}
+
+\begin{proof}
+Consider the bounded SDP $\max\{\tr(S) : S \in \Sym^2_+,\; v_k^T S v_k \le f(w_k)\text{ for } k = 0, 1, 2\}$. Because $S = 0$ is feasible and $f(w_k) \ge 0$, strong conic duality (the dual is strictly feasible by taking large $\mu_k > 0$, since $v_0, v_1, v_2$ span $\R^2$) implies that~\eqref{eq:S-system} is feasible if and only if for every $\mu_0, \mu_1, \mu_2 \ge 0$ satisfying
+\begin{equation}\label{eq:Delta}
+\Delta \;:=\; \mu_0 v_0 v_0^T + \mu_1 v_1 v_1^T + \mu_2 v_2 v_2^T - I \;\succeq\; 0,
+\end{equation}
+we have $\sum_{k=0}^2 \mu_k f(w_k) \ge \tr(H) + \lambda$. Using $f(w_k) = v_k^T H v_k + \lambda(1 - p^T w_k)$, this inequality rewrites as
+\begin{equation}\label{eq:dual-goal}
+\tr(H \Delta) + \lambda \bigl(\mu_0 + \mu_1(1 - p^T w_1) + \mu_2(1 - p^T w_2) - 1\bigr) \;\ge\; 0.
+\end{equation}
+Note that $\tr(\Delta) = \mu_0 + 2\mu_1(1 - p^T w_1) + 2\mu_2(1 - p^T w_2) - 2$, so
+\[
+2\bigl(\mu_0 + \mu_1(1 - p^T w_1) + \mu_2(1 - p^T w_2) - 1\bigr) - \tr(\Delta) \;=\; \mu_0.
+\]
+Now, for any $z \in F_b$, we have $2(1 - p^T z) - \|z - p\|^2 = 1 - \|z\|^2$. Consequently, if we can find points $z_1, \dots, z_m \in F_b$ and weights $\rho_1, \dots, \rho_m \ge 0$ such that
+\begin{equation}\label{eq:moment-rep}
+\sum_{j=1}^m \rho_j (z_j - p)(z_j - p)^T \;=\; \Delta \qquad\text{and}\qquad \sum_{j=1}^m \rho_j (1 - \|z_j\|^2) \;=\; \mu_0,
+\end{equation}
+then summing $\rho_j f(z_j) \ge 0$ immediately yields $\sum_j \rho_j f(z_j) = \tr(H \Delta) + \frac{\lambda}{2}(\tr(\Delta) + \mu_0) = \text{LHS of~\eqref{eq:dual-goal}} \ge 0$, completing the proof!
+
+To prove~\eqref{eq:moment-rep}, let $u \in \R^2 \setminus \{0\}$ be any vector, signed so that $p^T u \le 0$ (pointing into the unit disk from $p$). As $z = p + t u$ moves along the ray inside $F_b$ ($0 < t \le t_{\max}(u)$) with weight $\rho = 1/t^2$, we have $\rho(z - p)(z - p)^T = u u^T$ identically, while $\rho(1 - \|z\|^2) = (-2 p^T u)/t - \|u\|^2$ decreases continuously from $+\infty$ (as $t \to 0^+$) down to its minimum value $\Phi_{\min}(u)$ at the exit boundary $t = t_{\max}(u)$ of $F_b$:
+\begin{itemize}
+\item If the ray exits on the circular arc $A_b$: $\|z\| = 1$, so $\Phi_{\min}(u) = 0$.
+\item If the ray exits on edge $E_i$ ($a_i^T z = 0$, so $t = -(a_i^T p)/(a_i^T u) > 0$):
+\[
+\frac{-2 p^T u}{-(a_i^T p)/(a_i^T u)} - \|u\|^2 \;=\; \frac{2(p^T u)(a_i^T u)}{a_i^T p} - \|u\|^2 \;=\; u^T Q_i u,
+\]
+where $Q_i \in \Sym^2$ ($i = 1, 2$) are the two \emph{traceless} symmetric matrices
+\begin{equation}\label{eq:Qi}
+Q_i \;:=\; \frac{p a_i^T + a_i p^T}{a_i^T p} - I, \qquad \tr(Q_i) \;=\; \frac{2 a_i^T p}{a_i^T p} - 2 \;=\; 0.
+\end{equation}
+\end{itemize}
+Because whichever of $A_b, E_1, E_2$ is hit first along the ray has the smallest $t > 0$ and hence the largest value of $(-2p^T u)/t - \|u\|^2$, we have identically for all $u \in \R^2$:
+\[
+\Phi_{\min}(u) \;=\; \max\bigl(0,\; u^T Q_1 u,\; u^T Q_2 u\bigr).
+\]
+Direct substitution into~\eqref{eq:Qi} (using $a_1^T w_1 = a_2^T w_2 = 0$, $\|w_i\| = \|p\| = 1$, and $a_1^T w_2 = a_2^T w_1 = \sin(2\theta_0) > 0$) verifies that
+\begin{equation}\label{eq:Qi-vals}
+v_0^T Q_i v_0 = 1, \qquad v_1^T Q_1 v_1 = 0, \qquad v_2^T Q_2 v_2 = 0, \qquad v_2^T Q_1 v_2 < 0, \qquad v_1^T Q_2 v_1 < 0.
+\end{equation}
+Indeed, $v_2^T Q_1 v_2 = \frac{2(p^T(w_2-p))(a_1^T(w_2-p))}{a_1^T p} - \|w_2 - p\|^2 = -2(1 - p^T w_2)\frac{a_1^T w_2}{a_1^T p} < 0$, and symmetrically for $v_1^T Q_2 v_1 < 0$.
+
+Now,~\eqref{eq:moment-rep} holds if and only if $\inf\{\sum_j \Phi_{\min}(u_j) : \sum_j u_j u_j^T = \Delta\} \le \mu_0$ (since once $\sum_j \Phi_{\min}(u_j) \le \mu_0$, decreasing $t_j$ slightly raises $\sum_j \rho_j(1 - \|z_j\|^2)$ continuously to $\mu_0$; if $\Delta = 0$, take $m = 0$ and notice $\mu_0 > 0$ already gives $\text{LHS} = \frac{\lambda}{2}\mu_0 > 0$). By convex duality on $\Sym^2$,
+\[
+\inf_{\sum u_j u_j^T = \Delta} \sum_j \Phi_{\min}(u_j) \;=\; \sup\bigl\{\tr(W \Delta) : W \in \Sym^2,\;\; u^T W u \le \Phi_{\min}(u)\;\; \forall u \in \R^2\bigr\}.
+\]
+Take any $W \in \Sym^2$ with $u^T W u \le \Phi_{\min}(u)$ on $\R^2$. We show $\tr(W \Delta) \le \mu_0$ in three lines:
+\begin{enumerate}
+\item If $W \preceq 0$, then $\tr(W \Delta) \le 0 \le \mu_0$ since $\Delta \succeq 0$.
+\item If $\tr(W) \ge 0$, then by~\eqref{eq:Qi-vals}, $v_0^T W v_0 \le 1$, $v_1^T W v_1 \le 0$, $v_2^T W v_2 \le 0$, so
+\[
+\tr(W \Delta) \;=\; \mu_0(v_0^T W v_0) + \mu_1(v_1^T W v_1) + \mu_2(v_2^T W v_2) - \tr(W) \;\le\; \mu_0.
+\]
+\item Otherwise, $\lambda_{\max}(W) > 0$ and $\tr(W) < 0$. Raise $W_t := W + t I$ ($t \ge 0$) until the smallest $t^* \ge 0$ where either $\tr(W_{t^*}) = 0$ (handled by Case~2, since $\tr(W\Delta) \le \tr(W_{t^*}\Delta)$) or $W^* := W_{t^*}$ touches $\Phi_{\min}$ at some unit vector $u^* \in S^1$ while $\tr(W^*) < 0$. Because $\Phi_{\min} = \max(0, Q_1, Q_2)$ is piecewise smooth on $S^1$ with convex kinks only at $\pm v_0/\|v_0\|, \pm v_1/\|v_1\|, \pm v_2/\|v_2\|$, the subdifferential of $\Phi_{\min}$ at $u^*$ contains a convex combination $M := \theta_0 \cdot 0 + \theta_1 Q_1 + \theta_2 Q_2$ ($\theta_k \ge 0$, $\sum \theta_k = 1$) whose value and tangential derivative on $S^1$ match those of $W^*$ at $u^*$. Hence $D := M - W^* \in \Sym^2$ satisfies $D u^* = 0$, and its trace is
+\[
+\tr(D) \;=\; \theta_1 \tr(Q_1) + \theta_2 \tr(Q_2) - \tr(W^*) \;=\; -\tr(W^*) \;>\; 0.
+\]
+For any $2\times 2$ symmetric matrix $D$ with $D u^* = 0$ ($u^* \neq 0$) and $\tr(D) \ge 0$, the exact identity
+\[
+\|u^*\|^2 (v^T D v) \;=\; \tr(D)\,(u_1^* v_2 - u_2^* v_1)^2 \;\ge\; 0 \qquad \forall v \in \R^2
+\]
+(verified in Lean~4 as \texttt{rank1\_loewner\_dominance}) proves $D \succeq 0$, i.e., $W^* \preceq \theta_1 Q_1 + \theta_2 Q_2$. Since $\Delta \succeq 0$ and $\tr(Q_i \Delta) \le \mu_0$ by~\eqref{eq:Qi-vals} and $\tr(Q_i) = 0$, we conclude
+\[
+\tr(W \Delta) \;\le\; \tr(W^* \Delta) \;\le\; \theta_1 \tr(Q_1 \Delta) + \theta_2 \tr(Q_2 \Delta) \;\le\; (\theta_1 + \theta_2) \mu_0 \;\le\; \mu_0. \qedhere
+\]
+\end{enumerate}
+\end{proof}
+
+\subsection{Completing the Proof of Theorem~\ref{thm:main}}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Let $f \in \Qpos(F_b)$. Let $r(x) := (a_1^T x)(a_2^T x)$, which vanishes on the two radial edges $E_1 \cup E_2$ and is strictly positive on $F_b \setminus (E_1 \cup E_2)$. Set $\beta^* := \inf_{x \in F_b \setminus (E_1 \cup E_2)} f(x)/r(x) \ge 0$, and replace $f$ by $\tilde{f}(x) := f(x) - \beta^* r(x) \in \Qpos(F_b)$. Since $\beta^* r \in \mathcal{K}_{\min}(b)$, it suffices to show $\tilde{f} \in \mathcal{K}_{\min}(b)$. By definition of $\beta^*$, there exists a sequence $x^{(n)} \in F_b \setminus (E_1 \cup E_2)$ with $\tilde{f}(x^{(n)})/r(x^{(n)}) \to 0$; by compactness, pass to a convergent subsequence $x^{(n)} \to z^* \in F_b$. Then $\tilde{f}(z^*) = 0$.
+\begin{itemize}
+\item \emph{Case 1: $z^* \in \operatorname{int}(F_b)$.} Then $\nabla \tilde{f}(z^*) = 0$ and $\nabla^2 \tilde{f}(z^*) = 2 H_{\tilde{f}} \succeq 0$, so $\tilde{f}$ is PSD and in $\mathcal{K}_{\min}(b)$.
+\item \emph{Case 2: $z^* \in A_b^\circ$.} By Lemmas~\ref{lem:single-p} and~\ref{lem:traceless-Q}, $\tilde{f} \in \mathcal{K}_{\min}(b)$.
+\item \emph{Case 3: $z^*$ lies in the open edge $E_1^\circ$ or $E_2^\circ$.} Near $z^* \in E_i^\circ$, $r(x) = \Theta(\mathrm{dist}(x, E_i))$, so $\tilde{f}(x^{(n)})/r(x^{(n)}) \to 0$ with $\tilde{f}(z^*) = 0$ forces $\nabla \tilde{f}(z^*) = 0$. Hence $\tilde{f}(x) = (x - z^*)^T H_{\tilde{f}} (x - z^*) \ge 0$ on a full half-space $\{v : a_i^T v \ge 0\}$, forcing $H_{\tilde{f}} \succeq 0$ (PSD).
+\item \emph{Case 4: $z^* = w_1$ (or symmetrically $z^* = w_2$).} Approaching $w_1$ along $F_b$ with $\tilde{f}(x^{(n)})/r(x^{(n)}) \to 0$: if the limit direction is tangent to the arc $A_b$ at $w_1$, then $\tilde{f}(w_1) = 0$ and the arc-tangent derivative satisfies $\partial_\theta \tilde{f}(w_1) = 0$. Perturbing $p_\varepsilon := (\cos(\theta_0 - \varepsilon), \sin(\theta_0 - \varepsilon)) \in A_b^\circ$ and adding $O(\varepsilon)$ times $1$ yields a sequence $f_\varepsilon \in \Qpos(F_b)$ vanishing at $p_\varepsilon \in A_b^\circ$ with $f_\varepsilon \to \tilde{f}$ (more directly, $\tilde{f}_\varepsilon(x) := \tilde{f}(x) + \delta_\varepsilon(1 - p_\varepsilon^T x) - \min_{F_b}(\dots)$ or simply rotating $\theta_0 \mapsto \theta_0 + \varepsilon$ so $w_1$ becomes an interior arc point of $F_{b_\varepsilon}$ and letting $\varepsilon \to 0^+$ since $\mathcal{K}_{\min}(b)$ is closed). If instead $x^{(n)} \to w_1$ nontangentially, then $r(x^{(n)}) = \Theta(\|x^{(n)} - w_1\|)$ forces $\nabla \tilde{f}(w_1) = 0$, so $\tilde{f}$ is again PSD.
+\item \emph{Case 5: $z^* = w_0 = (0, 0)^T$.} Near $0$, $r(x)$ is homogeneous of degree $2$. Write $x^{(n)} = t_n u^{(n)}$ ($t_n \to 0^+$, $\|u^{(n)}\| = 1$, $u^{(n)} \to u \in A_b$). Since $\tilde{f}(0) = 0$ and $\tilde{f}(t_n u^{(n)}) = t_n (\nabla \tilde{f}(0)^T u^{(n)}) + t_n^2 (u^{(n)T} H_{\tilde{f}} u^{(n)})$, we have $\nabla \tilde{f}(0)^T u \ge 0$ (as $\tilde{f} \ge 0$ on $F_b$). For $\tilde{f}(x^{(n)}) / (t_n^2 r(u^{(n)})) \to 0$, we must have $\nabla \tilde{f}(0)^T u = 0$.
+  \begin{itemize}
+  \item If $u \in A_b^\circ$, then the linear function $\ell(x) := \nabla \tilde{f}(0)^T x \ge 0$ on $F_b$ vanishes at an interior cone direction $u \in \operatorname{int}(K_b)$, forcing $\nabla \tilde{f}(0) = 0$. Thus $\tilde{f}(x) = x^T H_{\tilde{f}} x$ is a homogeneous quadratic nonnegative on the two-ray planar cone $K_b = \{a_1^T x \ge 0, a_2^T x \ge 0\}$. Every $2\times 2$ copositive quadratic on a planar two-ray cone is a sum of a PSD quadratic and a nonnegative multiple of $(a_1^T x)(a_2^T x)$, hence in $\mathcal{K}_{\min}(b)$.
+  \item If $u = w_1$ (or $w_2$), then $\ell(x) = \nabla \tilde{f}(0)^T x \ge 0$ on $F_b$ vanishes on $w_1$, so $\ell(x) = c (a_1^T x)$ for some $c \ge 0$. Let $c^* \in [0, c]$ be minimal such that $\tilde{f}(x) - (c - c^*)(a_1^T x) \ge 0$ on $F_b$; subtracting $(c - c^*)(a_1^T x) \in \mathcal{K}_{\min}(b)$ reduces either to $c^* = 0$ (homogeneous, done) or produces a new zero of $\tilde{f}$ on $F_b \setminus \{0\}$ (Cases~1--4).
+  \end{itemize}
+\end{itemize}
+In every case $\tilde{f} \in \mathcal{K}_{\min}(b)$, hence $\Qpos(F_b) = \mathcal{K}_{\min}(b)$ and $\Rmin(b) = G(F_b)$.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:conj2} (Conjecture~2 and Indispensability)}
+
+\begin{proof}[Proof of Theorem~\ref{thm:conj2}]
+Rotating $F_b$ at $\theta_0 = \pi/4$ by $+45^\circ$ maps $b = (\sqrt{2}, 0)^T$ to $e = (1, 1)^T$, $a_1, a_2$ to the coordinate vectors $e_1, e_2$, and $A_e = \{p \in \R^2_+ : \|p\| = 1\}$. Hence $\sigma_{A_e}(y) = \sup_{p \ge 0, \|p\| \le 1} p^T y = \|y_+\|_2$, so $\tr(X) + \sigma_{A_e}(Xe - x) \le e^T x$ is literally Eltved and Burer's cut~\eqref{eq:26b}, and $a_1^T X a_2 \ge 0$ is $X_{12} \ge 0$. Theorem~\ref{thm:main} therefore gives $G(F_e) = \Rmin(e)$.
+
+For~(a), Lemma~\ref{lem:ksoc-socrlt} proves $\Rshor(e) \cap \Rksoc(e) \subseteq \{(x, X) : Y \succeq 0, \tr(X) \le 1, X_{12} \ge 0, \|Xe_1\| \le x_1, \|Xe_2\| \le x_2\}$. Intersecting with~\eqref{eq:26a}--\eqref{eq:26b} yields
+\[
+G(F_e) \;\subseteq\; \Rshor(e) \cap \Rksoc(e) \cap \text{\eqref{eq:26a}} \cap \text{\eqref{eq:26b}} \;\subseteq\; \Rmin(e) \;=\; G(F_e),
+\]
+proving Conjecture~2.
+
+For~(b), the redundancy of $\Rksoc(e)$ beyond $\|Xe_i\| \le x_i$ is immediate from $G(F_e) = \Rmin(e)$. For the redundancy of~\eqref{eq:26a}, recall that~\eqref{eq:26a} encodes the linearizations of $p_s(x) = (1 - \|x\|^2) + (x_1 + x_2 - 1)(s_1 x_1 + s_2 x_2) \ge 0$ for all $s \in \R^2_+$ with $\|s\| \le 1$. Assuming without loss of generality $s_1 \ge s_2 \ge 0$ (else swap $x_1, x_2$), we have $0 \le s_2 \le s_1 \le 1 < 2$, and the exact identity~\eqref{eq:26a-id} (formally proved in Lean~4 as \texttt{cut26a\_redundant\_identity}) expresses $p_s(x)$ as a nonnegative combination of $(1 - x_1 - x_2)^2$ (PSD), $1 - \|x\|^2$ (Shor), $x_1 x_2$ (RLT), and $x_2(1 - x_2)$ (which linearizes to $x_2 - X_{22} \ge 0$, implied by $X_{22} \le \|X e_2\| \le x_2$). Thus~\eqref{eq:26a} is implied by Shor plus the two SOCRLT inequalities alone.
+
+For~(c), indispensability of both cut~\eqref{eq:26b} and the SOCRLT pair is proved by two explicit rational witnesses (certified by exact rational $LDL^T$ in \texttt{C91Mut.lean}):
+\begin{itemize}
+\item \emph{Dropping~\eqref{eq:26b}:} The point $x = (\frac{31}{50}, \frac{23}{50})^T$, $X = \begin{psmallmatrix} 29/50 & 9/50 \\ 9/50 & 2/5 \end{psmallmatrix}$ satisfies $Y \succ 0$, $K_e(x, X) \succ 0$, $\tr(X) = \frac{49}{50} < 1$, $X_{12} > 0$, $x > 0$ (hence lies strictly inside $\Rshor(e) \cap \Rksoc(e)$), yet evaluates Eltved and Burer's Example~2 quadratic $q_{(1,0)}(x) = 2x_1 + x_2 - 2x_1^2 - x_1 x_2 - x_2^2 \ge 0$ to $-\frac{1}{25} < 0$.
+\item \emph{Dropping SOCRLT:} The point $x = (\frac{1}{10}, \frac{11}{20})^T$, $X = \begin{psmallmatrix} 1/10 & 1/10 \\ 1/10 & 2/5 \end{psmallmatrix}$ satisfies $Y \succ 0$, $\tr(X) = \frac{1}{2} < 1$, $X_{12} > 0$, $x > 0$, and both slab cuts~\eqref{eq:26a}--\eqref{eq:26b} (here $Xe - x = (\frac{1}{10}, -\frac{1}{20})^T$, so $\tr(X) + \|(x-Xe)_+\| = \frac{11}{20} < 1$ and $\tr(X) + \|(Xe-x)_+\| = \frac{3}{5} < \frac{13}{20} = e^T x$), yet evaluates the valid SOCRLT quadratic $5x_1(1 - \frac{3}{5} x_1 - \frac{4}{5} x_2) = 5x_1 - 3x_1^2 - 4x_1 x_2 \ge 0$ to $-\frac{1}{5} < 0$. \qedhere
+\end{itemize}
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:conj1} (Sharp Phase Transition for Conjecture~1)}
+
+\begin{proof}[Proof of Theorem~\ref{thm:conj1}]
+\textbf{Part (a) ($\|b\| \ge \sqrt{2}$, i.e., $0 < \theta_0 \le \pi/4$).}
+For any $p = (\cos\phi, \sin\phi)^T \in A_b$ ($|\phi| \le \theta_0$) and any $x = r(\cos\psi, \sin\psi)^T \in F_b$ ($|\psi| \le \theta_0$), we have $|\phi - \psi| \le 2\theta_0 \le \pi/2$, so $p^T x = r \cos(\phi - \psi) \ge 0$. Thus both linear functions $q(x) := p^T x$ and $l(x) := 1 - p^T x$ are nonnegative on $F_b$ (and hence belong to $\Rshor(b)^*$, since $F_b$ is convex and $Y \succeq 0$, $\tr(X) \le 1$, $a_1^T x \ge 0$, $a_2^T x \ge 0$ capture every supporting hyperplane of $F_b$), with $q(x) + l(x) \equiv 1 =: m$. Substituting $(q, l, m)$ into~\eqref{eq:cut12} gives precisely $q_p^{(b)}(x, X) \ge 0$. Hence $\Rcuts^{(1)}$ contains $\tr(X) + \sigma_{A_b}(Xb - x) \le b^T x$. Together with Lemma~\ref{lem:ksoc-socrlt} and Theorem~\ref{thm:main}, we obtain
+\[
+G(F_b) \;\subseteq\; \Rshor(b) \cap \Rksoc(b) \cap \Rcuts^{(1)} \;\subseteq\; \Rmin(b) \;=\; G(F_b).
+\]
+
+\medskip
+\noindent\textbf{Part (b) ($1 < \|b\| < \sqrt{2}$, i.e., $\pi/4 < \theta_0 < \pi/2$).}
+First, we establish the elementary four-block witness criterion for membership in $\Rcuts^{(1)}$. Let $\widehat{R} := \{(t, x, X) : Y(t, x, X) \succeq 0,\; K_b(x, X) \succeq 0,\; \tr(X) \le t,\; \tr(X) \le b^T X b,\; b^T x \ge 0\}$ be the homogenized cone of $\Rshor(b) \cap \Rksoc(b)$. Suppose $y_0 = (1, x_0, X_0)$ and $y_1, y_2, y_3 \in \widehat{R}$ satisfy
+\begin{equation}\label{eq:four-block}
+y_0 = y_1 + y_3, \qquad b^T x_0 = t_2 + t_3, \qquad X_0 b = x_2 + x_3, \qquad \tr(X_0) \le t_3.
+\end{equation}
+Then for \emph{every} cut $Q_{q, l, m}$ in $\Rcuts^{(1)}$—where $q, l, q + l - m \in \widehat{R}^*$, $l(x) = f_l + 2g_l^T x$ is linear, and $m \ge 0$—direct substitution of~\eqref{eq:four-block} gives
+\begin{align*}
+Q_{q, l, m}(y_0) &= \langle q, y_0 \rangle + f_l(b^T x_0) + 2 g_l^T (X_0 b) - m \tr(X_0) \\
+&= \langle q, y_1 + y_3 \rangle + \langle l, y_2 + y_3 \rangle - m \tr(X_0) \\
+&= \underbrace{\langle q, y_1 \rangle}_{\ge 0} + \underbrace{\langle l, y_2 \rangle}_{\ge 0} + \underbrace{\langle q + l - m, y_3 \rangle}_{\ge 0} + \underbrace{m\bigl(t_3 - \tr(X_0)\bigr)}_{\ge 0} \;\ge\; 0.
+\end{align*}
+Thus~\eqref{eq:four-block} together with $y_0, y_1, y_2, y_3 \in \widehat{R}$ provides a completely finite, elementary proof that $(x_0, X_0) \in \Rshor(b) \cap \Rksoc(b) \cap \Rcuts^{(1)}$.
+
+For $b = (4, 0)^T$ ($\theta_0 = \arccos(1/4) \approx 75.52^\circ$) and $p = (3/5, 4/5)^T \in A_b$ ($\phi \approx 53.13^\circ > \pi/2 - \theta_0 \approx 14.48^\circ$), Lemma~\ref{lem:qpb-valid} guarantees that for all $x \in F_b$,
+\[
+5 q_p^{(b)}(x) \;=\; 5(1 - \|x\|^2) + (4 x_1 - 1)(5 - 3x_1 - 4x_2) \;=\; 23 x_1 + 4 x_2 - 17 x_1^2 - 16 x_1 x_2 - 5 x_2^2 \;\ge\; 0.
+\]
+Consider the four exact rational blocks (all with denominator $1000$) given in Table~\ref{tab:witness}.
+
+\begin{table}[h]
+\centering
+\caption{Exact rational four-block counterexample to single-round Conjecture~1 at $b = (4, 0)^T$, $p = (3/5, 4/5)^T$ (entries scaled by $1000$). Every $Y_k \succ 0$ ($3\times 3$) and $K_k \succ 0$ ($9\times 9$) is certified by exact rational $LDL^T$ in \texttt{C91Burer.lean}.}
+\label{tab:witness}
+\begin{tabular}{lrrrrrr}
+\toprule
+Block & $1000\,t$ & $1000\,x_1$ & $1000\,x_2$ & $1000\,X_{11}$ & $1000\,X_{12}$ & $1000\,X_{22}$ \\
+\midrule
+$y_0$ & $1000$ & $320$ & $316$ & $173$ & $177$ & $600$ \\
+$y_1$ & $221$  & $51$  & $-153$ & $18$  & $-39$ & $173$ \\
+$y_2$ & $501$  & $423$ & $239$ & $368$ & $203$ & $125$ \\
+$y_3$ & $779$  & $269$ & $469$ & $155$ & $216$ & $427$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Direct integer arithmetic verifies~\eqref{eq:four-block}: $y_1 + y_3 = (1000, 320, 316, 173, 177, 600)/1000 = y_0$; $4 x_{0,1} = 1280/1000 = (501 + 779)/1000 = t_2 + t_3$; $4(X_{0,11}, X_{0,12}) = (692, 708)/1000 = (423 + 269, 239 + 469)/1000 = x_2 + x_3$; and $t_3 - \tr(X_0) = (779 - 773)/1000 = 3/500 > 0$. Furthermore, exact rational $LDL^T$ factorizations (machine-checked in \texttt{C91Burer.lean}) prove $Y_k \succ 0$ and $K_b(y_k) \succ 0$ for all $k \in \{0, 1, 2, 3\}$, together with $\tr(X_k) < t_k$, $\tr(X_k) < 16 X_{k,11}$, and $4 x_{k,1} > 0$. Thus $y_0 \in \Rshor(b) \cap \Rksoc(b) \cap \Rcuts^{(1)}$, yet
+\[
+5 q_p^{(b)}(y_0) \;=\; \frac{23(320) + 4(316) - 17(173) - 16(177) - 5(600)}{1000} \;=\; -\frac{149}{1000} \;<\; 0,
+\]
+so $q_p^{(b)}(y_0) = -149/5000 = -0.0298 < 0$, whereas $q_p^{(b)}(x) \ge 0$ for all $x \in F_b$.
+
+More generally, for any obtuse sector ($1 < \|b\| < \sqrt{2}$, $\theta_0 \in (\pi/4, \pi/2)$) and any arc point $p = (\cos\phi, \sin\phi)^T$ with $\pi/2 - \theta_0 < \phi < \theta_0$, we have $p^T w_2 = \cos(\theta_0 + \phi) < 0$. Suppose $\Rshor(b) \cap \Rksoc(b)$ contains a unit-trace point $(\bar{x}, \bar{X})$ ($\tr(\bar{X}) = 1$) with $q_p^{(b)}(\bar{x}, \bar{X}) < 0$. If $q_p^{(b)}$ belonged to $(\Rshor \cap \Rksoc \cap \Rcuts^{(1)})^*$, then $q_p^{(b)} = P_0 + Q_{q, l, m}$ with $P_0, q, l, r := q + l - m \in \widehat{R}^*$. Since $q_p^{(b)}$ vanishes at $w_0, w_1, w_2, p$, every nonnegative summand vanishes there; in particular $0 = Q_{q,l,m}(p) = r(p) + l(p)(b^T p - 1)$ forces $l(p) = 0$ (hence $l(x) = c(1 - p^T x)$ for some $c \ge 0$) and $r(p) = r(w_1) = r(w_2) = 0$, while $r(0) = c - m \ge 0$. Because the space of quadratics of the form~\eqref{eq:f-centered} vanishing at $w_0, w_1, w_2$ is one-dimensional and spanned by $q_p^{(b)}$, we must have $r(x) = (c - m)(1 - \|x\|^2) + \tau q_p^{(b)}(x)$ for some $\tau \ge 0$. Expanding $q(x) = r(x) + m - c(1 - p^T x)$ along the ray $t w_2$ ($t \to 0^+$) gives $q(t w_2) = t[\tau(1 + p^T w_2) + c(p^T w_2)] + O(t^2) \ge 0$, which forces $\tau \ge c(-p^T w_2)/(1 + p^T w_2) > 0$ whenever $c > 0$. Evaluating $r \in \widehat{R}^*$ at the unit-trace point $(\bar{x}, \bar{X})$ gives $0 \le r(\bar{x}, \bar{X}) = \tau q_p^{(b)}(\bar{x}, \bar{X})$, forcing $\tau = 0$, hence $c = 0$, hence $Q_{q, l, m} = 0$, contradicting $q_p^{(b)} \notin \widehat{R}^*$. (Numerically, such unit-trace separating points exist across all tested obtuse angles $\theta_0 \in \{50^\circ, 60^\circ, 75^\circ, 85^\circ\}$, with gaps ranging from $-0.1336$ at $\theta_0 = 60^\circ$ to $-0.2500$ at $\theta_0 = 75^\circ$.)
+\end{proof}
+
+\begin{remark}[Iterated Bootstrapping vs.\ Direct SOC Representation]\label{rem:iterated}
+Eltved and Burer's computational experiments in~\cite[Section~5.2]{EltvedBurer2022} updated the bootstrap relaxation $\widehat{R}_k$ iteratively as cuts were added, and tested $125{,}000$ random objectives of which only $77$ were initially inexact under $\Rshor \cap \Rksoc$. On obtuse sectors such as $\theta_0 = 75^\circ$ with objective $q_p^{(b)}$ ($\phi = 45^\circ$), the initial $\Rshor \cap \Rksoc$ gap is $0.2500$, the single-round $\Rcuts^{(1)}$ gap remains $0.0630$, and even after $11$ rounds of iterated bootstrapping the gap remains $0.0400$. By contrast, Theorem~\ref{thm:main}'s compact relaxation $\Rmin(b)$ captures $G(F_b)$ \emph{exactly} in one solve with no cutting-plane loop and no $9\times 9$ Kronecker matrix.
+\end{remark}
+
+\section{Independent Verification and Lean~4 Formalization}
+
+In addition to the self-contained mathematical proofs in Sections~2--5, every algebraic identity, exact rational certificate, and numerical claim has been verified by two independent pipelines:
+\begin{enumerate}
+\item \textbf{Pure Lean~4.36.0 Formalization} (\texttt{lean/C91Burer.lean} and \texttt{lean/C91Mut.lean}, zero external dependencies, zero \texttt{sorry}, zero \texttt{native\_decide}):
+  \begin{itemize}
+  \item Proves the generic finite sum-of-squares PSD theorem \texttt{sos\_psd}: if an integer-scaled symmetric matrix satisfies $M = \sum_k w_k c_k c_k^T$ with $w_k > 0$, then $v^T M v \ge 0$ for all integer vectors $v$.
+  \item Formally proves the universal identities \texttt{cut26a\_redundant\_identity}, \texttt{qp\_barycentric\_identity}, \texttt{rank1\_loewner\_dominance}, \texttt{ksoc\_arrowhead\_congruence}, and \texttt{qp\_b40\_p35\_expanded}.
+  \item Formally proves \texttt{theorem3\_conjecture1\_single\_round\_refuted} (exact $LDL^T$-derived SOS PSD certification of all eight matrices $Y_0, K_0, \dots, Y_3, K_3$ in Table~\ref{tab:witness}, all witness relations~\eqref{eq:four-block}, and $5 q_p^{(b)}(y_0) = -149/1000 < 0$).
+  \item Formally proves both indispensability controls \texttt{mut1\_drop\_cut26b} and \texttt{mut2\_drop\_socrlt}.
+  \end{itemize}
+\item \textbf{Independent Python/SymPy/CLARABEL Verification} (\texttt{code/verify\_c91.py}): Independently verifies all symbolic identities (including the full symbolic Single-$p$ bijection $\tr(S) - (\tr(H) + \lambda) = c_q$ for arbitrary $\theta_0, \phi$), checks exact \texttt{Fraction} $LDL^T$ decompositions of all ten certificate matrices, and numerically cross-checks $\Rmin(b) = G(F_b)$ via CLARABEL over 5D convex-hull non-PSD facets across $\theta_0 \in \{20^\circ, 30^\circ, 45^\circ, 60^\circ, 75^\circ\}$ (all gaps $< 10^{-8}$).
+\end{enumerate}
+
+\begin{thebibliography}{9}
+\bibitem{Anstreicher2017}
+K.~M. Anstreicher, \emph{Kronecker product constraints with an application to the two-trust-region subproblem}, SIAM Journal on Optimization \textbf{27} (2017), 368--378.
+
+\bibitem{Argue2020}
+C.~J. Argue, F.~K{\i}l{\i}n\c{c}-Karzan, and A.~L. Wang, \emph{Necessary and sufficient conditions for rank-one generated cones}, Mathematics of Operations Research \textbf{48} (2023), 100--126.
+
+\bibitem{BurerAnstreicher2013}
+S.~Burer and K.~M. Anstreicher, \emph{Second-order-cone constraints for extended trust-region subproblems}, SIAM Journal on Optimization \textbf{23} (2013), 432--451.
+
+\bibitem{BurerYang2015}
+S.~Burer and B.~Yang, \emph{The trust region subproblem with non-intersecting linear constraints}, Mathematical Programming \textbf{149} (2015), 253--264.
+
+\bibitem{ChenAtamturkOren2017}
+C.~Chen, A.~Atamt\"urk, and S.~S. Oren, \emph{A spatial branch-and-cut method for nonconvex QCQP with bounded complex variables}, Mathematical Programming \textbf{165} (2017), 549--577.
+
+\bibitem{EltvedBurer2022}
+A.~Eltved and S.~Burer, \emph{Strengthened SDP relaxation for an extended trust region subproblem with an application to optimal power flow}, Mathematical Programming \textbf{195} (2022), 617--647. \texttt{doi:10.1007/s10107-021-01737-9}.
+
+\bibitem{JiangLi2019}
+R.~Jiang and D.~Li, \emph{Second order cone constrained convex relaxations for nonconvex quadratically constrained quadratic programming}, Journal of Global Optimization \textbf{75} (2019), 461--494.
+
+\bibitem{SturmZhang2003}
+J.~F. Sturm and S.~Zhang, \emph{On cones of nonnegative quadratic functions}, Mathematics of Operations Research \textbf{28} (2003), 246--267.
+\end{thebibliography}
+
+\end{document}

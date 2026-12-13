@@ -1,0 +1,24 @@
+{
+  "title": "Exact Convex Hulls of Two-Dimensional Circular Sectors and Resolution of the Eltved-Burer Conjectures",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "description": "Self-contained elementary proofs, pure Lean 4.36.0 formalization (zero sorry, zero native_decide, zero external dependencies), and exact rational certificates resolving Conjectures 1 and 2 of Eltved and Burer (Mathematical Programming 195:617-647, 2022). Establishes a compact 3-SOC exact convex hull representation R_min(b) = G(F_b) for every 2D circular sector (acute, right, or obtuse), proves and strictly strengthens Conjecture 2 for the quarter-disk (showing both the 9x9 KSOC matrix beyond two 2D SOCRLT constraints and cut (26a) are redundant), and proves a sharp phase transition at ||b|| = sqrt(2) for single-round Conjecture 1 with an exact rational 4-block counterexample at b=(4,0), p=(3/5,4/5).",
+  "creators": [
+    {
+      "name": "Gowda, Nathan Orlando",
+      "affiliation": "Digital Business Study Program, Faculty of Economics and Business, Universitas Padjadjaran",
+      "orcid": "0009-0008-6953-8905"
+    }
+  ],
+  "keywords": [
+    "nonconvex quadratic programming",
+    "semidefinite programming",
+    "second-order cone cuts",
+    "convex hull",
+    "circular sector",
+    "Eltved-Burer conjecture",
+    "Lean 4"
+  ],
+  "license": "MIT",
+  "access_right": "open"
+}
